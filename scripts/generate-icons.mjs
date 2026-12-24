@@ -44,12 +44,12 @@ async function foregroundIcon(size, outPath) {
     outPath);
 }
 
-// Splash: logo centred on matching navy background.
+// Splash: logo centred on the app light-gray background (Mohamed theme).
 async function splash(width, height, outPath) {
   const logoSize = Math.round(Math.min(width, height) * 0.52);
   const logo = await sharp(logoBuf).resize(logoSize, logoSize).png().toBuffer();
   await writePng(
-    sharp({ create: { width, height, channels: 4, background: NAVY } })
+    sharp({ create: { width, height, channels: 4, background: "#f4f6f8" } })
       .composite([{ input: logo, gravity: "center" }]),
     outPath);
 }
