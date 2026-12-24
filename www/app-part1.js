@@ -30,7 +30,7 @@ async function hashPass(pass,salt){
     return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("")}
   catch(e){let h=0;const s=salt+pass;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return "f"+h.toString(16)}
 }
-function defaultData(){return{profile:null,foods:[],customFoods:[],favorites:[],savedMeals:[],water:{},weights:[],measurements:[],workouts:[],planId:null,settings:{units:"metric",largeFont:false,ramadan:false,aiProvider:"logmeal",aiKey:"",customEndpoint:"",usdaKey:"",notif:{workout:true,workoutTime:"18:00",workoutDays:[0,2,4],meal:true,mealTime:"20:00",water:false,waterTime:"12:00",quietStart:"23:00",quietEnd:"07:00"}},cache:{}}}
+function defaultData(){return{profile:null,foods:[],customFoods:[],favorites:[],savedMeals:[],water:{},weights:[],measurements:[],workouts:[],planId:null,settings:{theme:"light",units:"metric",largeFont:false,ramadan:false,aiProvider:"logmeal",aiKey:"",customEndpoint:"",usdaKey:"",notif:{workout:true,workoutTime:"18:00",workoutDays:[0,2,4],meal:true,mealTime:"20:00",water:false,waterTime:"12:00",quietStart:"23:00",quietEnd:"07:00"}},cache:{}}}
 let DB=defaultData();
 function dbKey(){return "tamreenetak:data:"+(session?session.id:"guest")}
 function loadDB(){try{DB=Object.assign(defaultData(),JSON.parse(localStorage.getItem(dbKey())||"{}"));DB.settings=Object.assign(defaultData().settings,DB.settings);DB.settings.notif=Object.assign(defaultData().settings.notif,DB.settings.notif)}catch(e){DB=defaultData()}}
