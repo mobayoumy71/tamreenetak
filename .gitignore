@@ -1,0 +1,8 @@
+node_modules/
+android/
+*.log
+.DS_Store
+www/model/
+www/vendor/
+www/eximg/
+www/exercise-images.json
