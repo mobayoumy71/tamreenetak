@@ -1,7 +1,7 @@
 {
   "name": "tamreenetak",
-  "version": "1.0.0",
-  "description": "تمرينتك (Tamreenetak) — Fitness, gym workouts, weight and calorie companion (Capacitor Android app)",
+  "version": "1.1.0",
+  "description": "\u062a\u0645\u0631\u064a\u0646\u062a\u0643 (Tamreenetak) \u2014 Fitness, gym workouts, weight and calorie companion (Capacitor Android app)",
   "private": true,
   "scripts": {
     "sync": "npx cap sync android",
