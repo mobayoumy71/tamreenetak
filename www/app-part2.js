@@ -7,7 +7,7 @@ function closeModal(){$("modal").classList.add("hidden");$("modal").innerHTML=""
 function confirmBox(msg,fn){modal(`<h2>${esc(msg)}</h2><div class="row"><button class="btn danger" id="cfYes">${t("del")}</button><button class="btn ghost" onclick="closeModal()">${t("cancel")}</button></div>`);$("cfYes").onclick=()=>{closeModal();fn()}}
 
 function render(){
-  applyLang();document.body.classList.toggle("large",!!DB.settings.largeFont);document.body.classList.toggle("light",DB.settings.theme==="light");
+  applyLang();document.body.classList.toggle("large",!!DB.settings.largeFont);document.body.classList.toggle("dark",DB.settings.theme==="dark");document.querySelector('meta[name="theme-color"]').content=DB.settings.theme==="dark"?"#05080d":"#f4f6f8";
   const app=$("app");app.classList.remove("hidden");
   if(!session)return renderAuth();
   loadDB();
@@ -105,8 +105,8 @@ function renderHome(){
   const water=DB.water[todayStr()]||0;
   $("view").innerHTML=`
   <div class="card"><div class="ringwrap">
-    <div class="ring"><svg width="132" height="132"><circle cx="66" cy="66" r="56" fill="none" stroke="#ffedd5" stroke-width="13"/>
-    <circle cx="66" cy="66" r="56" fill="none" stroke="#ea580c" stroke-width="13" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${circ*(1-pct/100)}"/></svg>
+    <div class="ring"><svg width="132" height="132"><circle cx="66" cy="66" r="56" fill="none" stroke="rgba(0,87,217,.14)" stroke-width="13"/>
+    <circle cx="66" cy="66" r="56" fill="none" stroke="#0057d9" stroke-width="13" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${circ*(1-pct/100)}"/></svg>
     <div class="center"><b class="big">${left}</b><span class="muted small">${t("remaining")} ${t("kcal")}</span></div></div>
     <div style="flex:1"><b>${Math.round(tot.kcal)}</b> ${t("of")} ${c.target} ${t("kcal")}
       ${[["protein",tot.protein,c.protein],["carbs",tot.carbs,c.carbs],["fat",tot.fat,c.fat]].map(([k,v,g])=>`
@@ -452,14 +452,14 @@ function toggleDemo(imgs){demoPlaying=!demoPlaying;$("demoBtn").textContent=demo
 function stickDemo(muscle){
   return `<svg viewBox="0 0 200 160" width="220" height="176">
   <style>@keyframes lift{0%,100%{transform:translateY(0)}50%{transform:translateY(-26px)}}.bar{animation:lift 1.6s ease-in-out infinite}</style>
-  <circle cx="100" cy="34" r="15" fill="#f97316"/>
-  <line x1="100" y1="49" x2="100" y2="96" stroke="#1c1917" stroke-width="9" stroke-linecap="round"/>
-  <line x1="100" y1="96" x2="76" y2="140" stroke="#1c1917" stroke-width="9" stroke-linecap="round"/>
-  <line x1="100" y1="96" x2="124" y2="140" stroke="#1c1917" stroke-width="9" stroke-linecap="round"/>
-  <g class="bar"><line x1="100" y1="62" x2="62" y2="86" stroke="#1c1917" stroke-width="8" stroke-linecap="round"/>
-  <line x1="100" y1="62" x2="138" y2="86" stroke="#1c1917" stroke-width="8" stroke-linecap="round"/>
-  <rect x="34" y="72" width="56" height="16" rx="8" fill="#dc2626"/><rect x="110" y="72" width="56" height="16" rx="8" fill="#dc2626"/></g>
-  <text x="100" y="156" text-anchor="middle" font-size="13" fill="#78716c">${esc(muscle)}</text></svg>`;
+  <circle cx="100" cy="34" r="15" fill="#0057d9"/>
+  <line x1="100" y1="49" x2="100" y2="96" stroke="#0b2f66" stroke-width="9" stroke-linecap="round"/>
+  <line x1="100" y1="96" x2="76" y2="140" stroke="#0b2f66" stroke-width="9" stroke-linecap="round"/>
+  <line x1="100" y1="96" x2="124" y2="140" stroke="#0b2f66" stroke-width="9" stroke-linecap="round"/>
+  <g class="bar"><line x1="100" y1="62" x2="62" y2="86" stroke="#0b2f66" stroke-width="8" stroke-linecap="round"/>
+  <line x1="100" y1="62" x2="138" y2="86" stroke="#0b2f66" stroke-width="8" stroke-linecap="round"/>
+  <rect x="34" y="72" width="56" height="16" rx="8" fill="#0057d9"/><rect x="110" y="72" width="56" height="16" rx="8" fill="#0057d9"/></g>
+  <text x="100" y="156" text-anchor="middle" font-size="13" fill="#496581">${esc(muscle)}</text></svg>`;
 }
 function lastPerformance(nameEn){
   for(let i=DB.workouts.length-1;i>=0;i--){const ex=(DB.workouts[i].exercises||[]).find(e=>e.nameEn===nameEn&&e.sets&&e.sets.length);if(ex)return ex}
@@ -487,7 +487,7 @@ function renderSession(){
     ${ex.sets.map((s,si)=>`<div class="setrow"><b>${si+1}</b>
       <input type="number" value="${s.weight}" onchange="activeWorkout.exercises[${ei}].sets[${si}].weight=num(this.value)" aria-label="kg">
       <input type="number" value="${s.reps}" onchange="activeWorkout.exercises[${ei}].sets[${si}].reps=num(this.value)" aria-label="reps">
-      <button class="iconbtn" style="${s.done?"background:#16a34a;color:#fff":""}" onclick="activeWorkout.exercises[${ei}].sets[${si}].done=!activeWorkout.exercises[${ei}].sets[${si}].done;if(activeWorkout.exercises[${ei}].sets[${si}].done)startRest(90);render()">✓</button></div>`).join("")}
+      <button class="iconbtn" style="${s.done?"background:#05080d;color:#fff":""}" onclick="activeWorkout.exercises[${ei}].sets[${si}].done=!activeWorkout.exercises[${ei}].sets[${si}].done;if(activeWorkout.exercises[${ei}].sets[${si}].done)startRest(90);render()">✓</button></div>`).join("")}
     <div class="muted small">kg × ${t("reps")}</div>
     <button class="btn ghost small" onclick="activeWorkout.exercises[${ei}].sets.push({weight:20,reps:10,done:false});render()">＋ ${t("sets")}</button></div>`}).join("")}
   <div class="card"><input placeholder="🔍 ${t("addExercise")}" oninput="sessionExSearch(this.value)"><div id="sesEx"></div></div>
@@ -561,8 +561,8 @@ function renderTrends(){
   <div class="card"><h3>🏆 ${t("records")}</h3>
     ${Object.entries(prs).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([n,v])=>{const e=window.EXERCISES.find(x=>x[1]===n);
       return `<div class="listitem"><div class="grow"><b>${e?esc(exName(e)):esc(n)}</b></div><b>${Math.round(v)}kg</b><span class="muted small"> ${t("oneRm")}</span></div>`}).join("")||`<p class="muted">${t("emptyWorkout")}</p>`}</div>`;
-  if(weights.length)drawChart("wChart",weights.map(w=>({x:w.date,y:w.smooth})),"#dc2626",DB.profile.goalWeight);
-  if(days.length)drawChart("kChart",days.map(d=>({x:d,y:byDay[d]})),"#ea580c",targets().target);
+  if(weights.length)drawChart("wChart",weights.map(w=>({x:w.date,y:w.smooth})),"#0057d9",DB.profile.goalWeight);
+  if(days.length)drawChart("kChart",days.map(d=>({x:d,y:byDay[d]})),"#0057d9",targets().target);
 }
 function drawChart(id,pts,color,goal){
   const cv=$(id);if(!cv)return;const dpr=window.devicePixelRatio||1;
@@ -570,11 +570,11 @@ function drawChart(id,pts,color,goal){
   const W=cv.clientWidth,H=190,pad=28;
   const ys=pts.map(p=>p.y).concat(goal?[goal]:[]);let mn=Math.min(...ys),mx=Math.max(...ys);if(mx-mn<1){mx+=1;mn-=1}
   const X=i=>pad+(W-pad*2)*(pts.length===1?0.5:i/(pts.length-1)),Y=v=>H-pad-(H-pad*2)*(v-mn)/(mx-mn);
-  ctx.strokeStyle="#fed7aa";ctx.beginPath();ctx.moveTo(pad,Y(mn));ctx.lineTo(W-pad,Y(mn));ctx.stroke();
-  if(goal){ctx.setLineDash([5,5]);ctx.strokeStyle="#16a34a";ctx.beginPath();ctx.moveTo(pad,Y(goal));ctx.lineTo(W-pad,Y(goal));ctx.stroke();ctx.setLineDash([])}
+  ctx.strokeStyle="rgba(0,87,217,.16)";ctx.beginPath();ctx.moveTo(pad,Y(mn));ctx.lineTo(W-pad,Y(mn));ctx.stroke();
+  if(goal){ctx.setLineDash([5,5]);ctx.strokeStyle="#05080d";ctx.beginPath();ctx.moveTo(pad,Y(goal));ctx.lineTo(W-pad,Y(goal));ctx.stroke();ctx.setLineDash([])}
   ctx.strokeStyle=color;ctx.lineWidth=3;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(X(i),Y(p.y)):ctx.moveTo(X(i),Y(p.y)));ctx.stroke();
   ctx.fillStyle=color;pts.forEach((p,i)=>{ctx.beginPath();ctx.arc(X(i),Y(p.y),3.5,0,7);ctx.fill()});
-  ctx.fillStyle="#78716c";ctx.font="11px sans-serif";ctx.fillText(Math.round(mx),2,Y(mx)+4);ctx.fillText(Math.round(mn),2,Y(mn)+4);
+  ctx.fillStyle="#496581";ctx.font="11px sans-serif";ctx.fillText(Math.round(mx),2,Y(mx)+4);ctx.fillText(Math.round(mn),2,Y(mn)+4);
   if(pts.length)ctx.fillText(pts[pts.length-1].x,W-78,H-6);
 }
 function weightModal(id){
@@ -617,13 +617,13 @@ const HUDHUD_SVG=`<svg viewBox="0 0 200 200" width="100%" height="100%">
 <g stroke="#b45309" stroke-width="5" stroke-linecap="round">
 <line x1="100" y1="58" x2="62" y2="16"/><line x1="104" y1="56" x2="86" y2="8"/>
 <line x1="108" y1="56" x2="112" y2="6"/><line x1="112" y1="58" x2="138" y2="14"/></g>
-<circle cx="62" cy="16" r="8" fill="#1c1917"/><circle cx="86" cy="8" r="8" fill="#1c1917"/>
-<circle cx="112" cy="6" r="8" fill="#1c1917"/><circle cx="138" cy="14" r="8" fill="#1c1917"/>
+<circle cx="62" cy="16" r="8" fill="#0b2f66"/><circle cx="86" cy="8" r="8" fill="#0b2f66"/>
+<circle cx="112" cy="6" r="8" fill="#0b2f66"/><circle cx="138" cy="14" r="8" fill="#0b2f66"/>
 <ellipse cx="100" cy="112" rx="56" ry="62" fill="#f59e0b"/>
 <ellipse cx="100" cy="132" rx="36" ry="40" fill="#fff7ed"/>
-<path d="M48 96 q-26 30 -8 62 q22 -8 26 -40Z" fill="#1c1917"/>
-<path d="M152 96 q26 30 8 62 q-22 -8 -26 -40Z" fill="#1c1917"/>
-<circle cx="82" cy="96" r="8" fill="#1c1917"/><circle cx="118" cy="96" r="8" fill="#1c1917"/>
+<path d="M48 96 q-26 30 -8 62 q22 -8 26 -40Z" fill="#0b2f66"/>
+<path d="M152 96 q26 30 8 62 q-22 -8 -26 -40Z" fill="#0b2f66"/>
+<circle cx="82" cy="96" r="8" fill="#0b2f66"/><circle cx="118" cy="96" r="8" fill="#0b2f66"/>
 <circle cx="85" cy="93" r="2.6" fill="#fff"/><circle cx="121" cy="93" r="2.6" fill="#fff"/>
 <path d="M100 104 q26 10 44 26 q-24 4 -44 -8Z" fill="#78350f"/>
 <circle cx="66" cy="114" r="9" fill="#fda4af" opacity=".85"/><circle cx="134" cy="114" r="9" fill="#fda4af" opacity=".85"/>
@@ -640,7 +640,7 @@ function renderAssistant(){
     <div class="chips">${chips.map(c=>`<button class="chip" onclick="askAssistant('${c}')">${c}</button>`).join("")}</div>
     <div id="chatBox">${chatLog.map(m=>`<div style="display:flex;${m.me?"justify-content:flex-end":""};margin:8px 0">
       ${m.me?"":`<div style="width:38px;height:38px;flex:0 0 auto">${HUDHUD_SVG}</div>`}
-      <div style="max-width:82%;padding:12px 15px;border-radius:17px;${m.me?"background:#ea580c;color:#fff":"background:#ffedd5"}">${m.html}</div></div>`).join("")}</div>
+      <div style="max-width:82%;padding:12px 15px;border-radius:17px;${m.me?"background:#05080d;color:#fff":"background:#ffffff;border:1px solid #dde3ea;color:#174ea6"}">${m.html}</div></div>`).join("")}</div>
     <div class="row"><input id="chatIn" placeholder="${lang==="ar"?"اسأل هدهد…":"Ask Koki…"}" style="margin:0" onkeydown="if(event.key==='Enter')askAssistant(this.value)">
     <button class="btn shrink" style="width:auto" onclick="askAssistant(document.getElementById('chatIn').value)">➤</button></div>
     <p class="muted small">${t("disclaimerText")}</p></div>`;
@@ -764,7 +764,7 @@ function renderMore(){
     <select onchange="DB.settings.units=this.value;saveDB();render()">
       <option value="metric" ${s.units==="metric"?"selected":""}>${t("metric")}</option>
       <option value="imperial" ${s.units==="imperial"?"selected":""}>${t("imperial")}</option></select>
-    <div class="switch"><span>🌗 ${lang==="ar"?"الوضع الفاتح (أبيض/أزرق)":"Light mode (white/blue)"}</span><input type="checkbox" ${s.theme==="light"?"checked":""} onchange="DB.settings.theme=this.checked?'light':'dark';saveDB();render()"></div>
+    <div class="switch"><span>🌗 ${lang==="ar"?"الوضع الداكن (أسود/أزرق)":"Dark mode (black/blue)"}</span><input type="checkbox" ${s.theme==="dark"?"checked":""} onchange="DB.settings.theme=this.checked?'dark':'light';saveDB();render()"></div>
     <div class="switch"><span>🔤 ${t("largeFont")}</span><input type="checkbox" ${s.largeFont?"checked":""} onchange="DB.settings.largeFont=this.checked;saveDB();render()"></div>
     <div class="switch"><span>🌙 ${t("ramadan")}</span><input type="checkbox" ${s.ramadan?"checked":""} onchange="DB.settings.ramadan=this.checked;saveDB();scheduleNotifications();render()"></div>
     <div class="switch"><span>🥗 ${lang==="ar"?"نباتي":"Vegetarian"}</span><input type="checkbox" ${(s.prefs||{}).vegetarian?"checked":""} onchange="DB.settings.prefs=DB.settings.prefs||{};DB.settings.prefs.vegetarian=this.checked;saveDB()"></div>
@@ -861,26 +861,26 @@ async function makePdf(){
   const days=Object.keys(byDay).sort();
   const avgK=days.length?Math.round(days.reduce((a,d)=>a+byDay[d],0)/days.length):0;
   const lines=[
-    [t("app")+" — "+(lang==="ar"?"تقرير التقدم":"Progress report"),30,"#dc2626"],
-    [(session.name||"")+" · "+todayStr(),18,"#78716c"],
+    [t("app")+" — "+(lang==="ar"?"تقرير التقدم":"Progress report"),30,"#0057d9"],
+    [(session.name||"")+" · "+todayStr(),18,"#496581"],
     ["",14,"#000"],
-    [`${t("goal")}: ${t(p.goal)} · ${t("weight")}: ${p.weight}kg · ${t("goalWeight")}: ${p.goalWeight}kg · ${t("height")}: ${p.height}cm · ${t("age")}: ${p.age}`,19,"#1c1917"],
-    [`${t("yourPlan")}: ${c.target} ${t("kcal")} · ${t("protein")} ${c.protein}g · ${t("carbs")} ${c.carbs}g · ${t("fat")} ${c.fat}g`,19,"#1c1917"],
-    [`${t("avg")} ${t("calories")}: ${avgK} ${t("kcal")}/${t("day")} (${days.length} ${t("day")})`,19,"#1c1917"],
-    [`${t("workout")}: ${DB.workouts.length} · 🔥 ${streakDays()} ${t("streak")}`,19,"#1c1917"],
+    [`${t("goal")}: ${t(p.goal)} · ${t("weight")}: ${p.weight}kg · ${t("goalWeight")}: ${p.goalWeight}kg · ${t("height")}: ${p.height}cm · ${t("age")}: ${p.age}`,19,"#0b2f66"],
+    [`${t("yourPlan")}: ${c.target} ${t("kcal")} · ${t("protein")} ${c.protein}g · ${t("carbs")} ${c.carbs}g · ${t("fat")} ${c.fat}g`,19,"#0b2f66"],
+    [`${t("avg")} ${t("calories")}: ${avgK} ${t("kcal")}/${t("day")} (${days.length} ${t("day")})`,19,"#0b2f66"],
+    [`${t("workout")}: ${DB.workouts.length} · 🔥 ${streakDays()} ${t("streak")}`,19,"#0b2f66"],
     ["",14,"#000"],
-    [t("weightTrend")+":",21,"#ea580c"],
-    ...w.slice(-20).map(x=>[`${x.date} — ${x.weight} kg`,17,"#1c1917"]),
+    [t("weightTrend")+":",21,"#0057d9"],
+    ...w.slice(-20).map(x=>[`${x.date} — ${x.weight} kg`,17,"#0b2f66"]),
     ["",14,"#000"],
-    [t("history")+" ("+t("workout")+"): ",21,"#ea580c"],
-    ...[...DB.workouts].slice(-15).map(x=>[`${x.date} — ${x.title}`,17,"#1c1917"]),
-    ["",14,"#000"],[t("disclaimerText"),14,"#78716c"]];
+    [t("history")+" ("+t("workout")+"): ",21,"#0057d9"],
+    ...[...DB.workouts].slice(-15).map(x=>[`${x.date} — ${x.title}`,17,"#0b2f66"]),
+    ["",14,"#000"],[t("disclaimerText"),14,"#496581"]];
   // render A4 pages on canvas (correct Arabic shaping) -> JPEG in PDF
   const pages=[];let i=0;
   while(i<lines.length){
     const cv=document.createElement("canvas");cv.width=1240;cv.height=1754;const ctx=cv.getContext("2d");
     ctx.fillStyle="#fff";ctx.fillRect(0,0,1240,1754);
-    ctx.fillStyle="#dc2626";ctx.fillRect(0,0,1240,26);
+    ctx.fillStyle="#0057d9";ctx.fillRect(0,0,1240,26);
     let y=110;const rtl=LANGS[lang].dir==="rtl";ctx.textAlign=rtl?"right":"left";
     while(i<lines.length&&y<1650){const[text,size,color]=lines[i];
       ctx.font=`${size>20?"800":"400"} ${size*1.9}px sans-serif`;ctx.fillStyle=color;
@@ -933,6 +933,7 @@ function buildPdf(jpegs){
 
 // ---------- init: splash 2s, language first run only ----------
 (function init(){
+  loadDB();document.body.classList.toggle("dark",DB.settings.theme==="dark");document.querySelector('meta[name="theme-color"]').content=DB.settings.theme==="dark"?"#05080d":"#f4f6f8";
   $("splashLogo").innerHTML=LOGO_SVG;
   const firstRun=!localStorage.getItem("tam-lang-chosen");
   $("splashGreet").textContent=session?t("welcomeName").replace("{n}",session.name||""):t("welcome");
