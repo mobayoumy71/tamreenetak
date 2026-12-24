@@ -18,7 +18,7 @@ const todayStr=(d=new Date())=>d.toISOString().slice(0,10);
 const num=v=>{const n=parseFloat(String(v).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(",","."));return isNaN(n)?0:n};
 function toast(msg){const el=document.getElementById("toast");el.textContent=msg;el.classList.remove("hidden");setTimeout(()=>el.classList.add("hidden"),2600)}
 function applyLang(){document.documentElement.lang=lang;document.documentElement.dir=LANGS[lang].dir;localStorage.setItem("tam-lang",lang)}
-const LOGO_SVG=`<svg viewBox="0 0 1024 1024" width="100%" height="100%"><rect width="1024" height="1024" rx="225" fill="#ffffff33"/><path d="M560 90 L400 470 L510 470 L440 760 L680 360 L560 360 Z" fill="#fde68a"/><rect x="250" y="468" width="524" height="88" rx="44" fill="#e2e8f0"/><rect x="150" y="300" width="92" height="424" rx="42" fill="#0f172a"/><rect x="252" y="356" width="76" height="312" rx="36" fill="#1e293b"/><rect x="782" y="300" width="92" height="424" rx="42" fill="#0f172a"/><rect x="696" y="356" width="76" height="312" rx="36" fill="#1e293b"/><circle cx="470" cy="500" r="17" fill="#0f172a"/><circle cx="554" cy="500" r="17" fill="#0f172a"/><path d="M472 532 q40 34 80 0" fill="none" stroke="#0f172a" stroke-width="15" stroke-linecap="round"/></svg>`;
+const LOGO_SVG=LOGO_IMG; // official logo (provided by Mohamed), see logo.js
 
 // ---------- accounts & state ----------
 const ACC_KEY="tamreenetak:accounts", SES_KEY="tamreenetak:session";
