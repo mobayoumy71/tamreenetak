@@ -113,8 +113,8 @@ function renderHome(){
       <div class="ring kcal-ring">
         <svg width="148" height="148" viewBox="0 0 148 148">
           <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#0a84ff"/><stop offset="100%" stop-color="#00c2ff"/></linearGradient></defs>
-          <circle cx="74" cy="74" r="62" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="14"/>
+            <stop offset="0%" stop-color="#0057d9"/><stop offset="100%" stop-color="#00a6e8"/></linearGradient></defs>
+          <circle cx="74" cy="74" r="62" fill="none" stroke="rgba(0,87,217,.14)" stroke-width="14"/>
           <circle cx="74" cy="74" r="62" fill="none" stroke="url(#ringGrad)" stroke-width="14" stroke-linecap="round"
             stroke-dasharray="${circ}" stroke-dashoffset="${circ*(1-pct/100)}"/>
         </svg>
@@ -372,14 +372,14 @@ function exerciseDetailRefreshSpeed(btn){
 function stickDemo(muscle){
   return `<svg viewBox="0 0 200 160" width="220" height="176">
   <style>@keyframes lift{0%,100%{transform:translateY(0)}50%{transform:translateY(-26px)}}.bar{animation:lift 1.6s ease-in-out infinite}</style>
-  <circle cx="100" cy="34" r="15" fill="#00c2ff"/>
-  <line x1="100" y1="49" x2="100" y2="96" stroke="#ffffff" stroke-width="9" stroke-linecap="round"/>
-  <line x1="100" y1="96" x2="76" y2="140" stroke="#ffffff" stroke-width="9" stroke-linecap="round"/>
-  <line x1="100" y1="96" x2="124" y2="140" stroke="#ffffff" stroke-width="9" stroke-linecap="round"/>
-  <g class="bar"><line x1="100" y1="62" x2="62" y2="86" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
-  <line x1="100" y1="62" x2="138" y2="86" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
-  <rect x="34" y="72" width="56" height="16" rx="8" fill="#0a84ff"/><rect x="110" y="72" width="56" height="16" rx="8" fill="#0a84ff"/></g>
-  <text x="100" y="156" text-anchor="middle" font-size="13" fill="#93a4bb">${esc(muscle)}</text></svg>`;
+  <circle cx="100" cy="34" r="15" fill="#0057d9"/>
+  <line x1="100" y1="49" x2="100" y2="96" stroke="#05080d" stroke-width="9" stroke-linecap="round"/>
+  <line x1="100" y1="96" x2="76" y2="140" stroke="#05080d" stroke-width="9" stroke-linecap="round"/>
+  <line x1="100" y1="96" x2="124" y2="140" stroke="#05080d" stroke-width="9" stroke-linecap="round"/>
+  <g class="bar"><line x1="100" y1="62" x2="62" y2="86" stroke="#05080d" stroke-width="8" stroke-linecap="round"/>
+  <line x1="100" y1="62" x2="138" y2="86" stroke="#05080d" stroke-width="8" stroke-linecap="round"/>
+  <rect x="34" y="72" width="56" height="16" rx="8" fill="#0057d9"/><rect x="110" y="72" width="56" height="16" rx="8" fill="#0057d9"/></g>
+  <text x="100" y="156" text-anchor="middle" font-size="13" fill="#496581">${esc(muscle)}</text></svg>`;
 }
 
 /* ---------- workout session: steppers + rest hero ---------- */
@@ -437,22 +437,22 @@ function drawChart(id,pts,color,goal){
   let mn=Math.min(...ys),mx=Math.max(...ys);if(mx-mn<1){mx+=1;mn-=1}
   const X=i=>pad+(W-pad*2)*(pts.length===1?0.5:i/(pts.length-1));
   const Y=v=>H-pad-(H-pad*2)*(v-mn)/(mx-mn);
-  ctx.strokeStyle="rgba(147,164,187,.25)";ctx.lineWidth=1;
+  ctx.strokeStyle=document.body.classList.contains("dark")?"rgba(168,189,211,.28)":"rgba(0,87,217,.16)";ctx.lineWidth=1;
   for(let i=0;i<=3;i++){const y=pad+(H-pad*2)*i/3;
     ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(W-pad,y);ctx.stroke()}
-  if(goal){ctx.setLineDash([5,5]);ctx.strokeStyle="#ffffff";ctx.beginPath();
+  if(goal){ctx.setLineDash([5,5]);ctx.strokeStyle=document.body.classList.contains("dark")?"#ffffff":"#05080d";ctx.beginPath();
     ctx.moveTo(pad,Y(goal));ctx.lineTo(W-pad,Y(goal));ctx.stroke();ctx.setLineDash([])}
   const grad=ctx.createLinearGradient(0,0,0,H);
-  grad.addColorStop(0,"rgba(0,194,255,.45)");grad.addColorStop(1,"rgba(10,132,255,0)");
+  grad.addColorStop(0,"rgba(0,132,255,.28)");grad.addColorStop(1,"rgba(0,87,217,0)");
   ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(X(i),Y(p.y)):ctx.moveTo(X(i),Y(p.y)));
   ctx.lineTo(X(pts.length-1),H-pad);ctx.lineTo(X(0),H-pad);ctx.closePath();
   ctx.fillStyle=grad;ctx.fill();
   const line=ctx.createLinearGradient(0,0,W,0);
-  line.addColorStop(0,"#0a84ff");line.addColorStop(1,"#00c2ff");
+  line.addColorStop(0,"#0057d9");line.addColorStop(1,"#00a6e8");
   ctx.strokeStyle=line;ctx.lineWidth=3;ctx.lineJoin="round";ctx.beginPath();
   pts.forEach((p,i)=>i?ctx.lineTo(X(i),Y(p.y)):ctx.moveTo(X(i),Y(p.y)));ctx.stroke();
-  ctx.fillStyle="#00c2ff";pts.forEach((p,i)=>{ctx.beginPath();ctx.arc(X(i),Y(p.y),3.5,0,7);ctx.fill()});
-  ctx.fillStyle="#93a4bb";ctx.font="11px sans-serif";
+  ctx.fillStyle="#0057d9";pts.forEach((p,i)=>{ctx.beginPath();ctx.arc(X(i),Y(p.y),3.5,0,7);ctx.fill()});
+  ctx.fillStyle=document.body.classList.contains("dark")?"#a8bdd3":"#315b83";ctx.font="11px sans-serif";
   ctx.fillText(Math.round(mx),2,Y(mx)+4);ctx.fillText(Math.round(mn),2,Y(mn)+4);
   if(pts.length)ctx.fillText(pts[pts.length-1].x,W-78,H-6);
 }
