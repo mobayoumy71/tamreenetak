@@ -13,10 +13,10 @@ function render(){
   loadDB();
   if(!DB.profile)return renderOnboarding();
   const nav=$("bottomnav");nav.classList.remove("hidden");
-  nav.innerHTML=[["home","🏠"],["food","🍽️"],["workout","🏋️"],["trends","📈"],["more","⚙️"]].map(([v,ic])=>`<button class="${view===v?"active":""}" onclick="go('${v}')"><span class="ic">${ic}</span>${t(v)}</button>`).join("");
+  nav.innerHTML=[["home","🏠"],["food","🍽️"],["workout","🏋️"],["trends","📈"],["more","⚙️"]].map(([v,ic])=>`<button class="${view===v?"active":""}" onclick="go('${v}')"><span class="ic" aria-hidden="true">${ic}</span><span class="nav-label">${t(v)}</span></button>`).join("");
   const tb=$("topbar");
   if(view==="home"){tb.classList.remove("hidden");$("view").classList.remove("noheader");
-    tb.innerHTML=`<div class="logo">${LOGO_IMG}</div><div><h1>${t("app")}</h1><p>${esc(t("welcomeName").replace("{n}",session.name||""))}</p></div>`}
+    tb.innerHTML=`<div class="logo">${LOGO_IMG}</div><div class="topbar-text"><h1>${t("app")}</h1><p>${esc(t("welcomeName").replace("{n}",session.name||""))}</p></div>`}
   else{tb.classList.add("hidden");$("view").classList.add("noheader")}
   ({home:renderHome,food:renderFood,workout:renderWorkout,trends:renderTrends,more:renderMore,assistant:renderAssistant,tdee:renderTdee}[view]||renderHome)();
 }
@@ -333,38 +333,163 @@ async function photoFlow(){
   <input type="file" id="photoFile" accept="image/*" class="hidden" onchange="photoFileChosen(this)">
   <div id="photoOut"></div>`);
 }
-async function takePhoto(src){
-  const Cam=Cap().Camera;
-  if(Cam){try{const img=await Cam.getPhoto({quality:80,width:900,resultType:"dataUrl",source:src==="camera"?"CAMERA":"PHOTOS"});
-    return analyzePhoto(img.dataUrl)}catch(e){return}}
-  $("photoFile").click();
+/* Food-photo pipeline notes (Android WebView):
+   - All runtime/model URLs MUST be absolute (built from location.href).
+     A relative wasmPaths like "./vendor/" makes onnxruntime-web dynamically
+     import "./vendor/ort-wasm-simd-threaded.mjs" relative to its own bundle
+     in /vendor/, i.e. /vendor/vendor/... -> 404, so the model never loaded.
+   - numThreads=1 + proxy=false: the threaded wasm build then runs
+     single-threaded on the main thread, with no SharedArrayBuffer /
+     cross-origin-isolation (COOP/COEP) requirement and no proxy worker. */
+let ortSessionPromise=null;
+const photoMsg=(ar,en)=>lang==="ar"?ar:en;
+function photoStageError(stage,e){const err=e instanceof Error?e:new Error(String(e&&e.message||e));err.photoStage=stage;return err}
+function withPhotoTimeout(p,ms,stage){
+  return Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(photoStageError("timeout",
+    new Error(stage+" timed out after "+Math.round(ms/1000)+"s"))),ms))]);
 }
-function photoFileChosen(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>analyzePhoto(r.result);r.readAsDataURL(f)}
-async function analyzePhoto(dataUrl){
-  $("photoOut").innerHTML=`<img class="photo" src="${dataUrl}"><p style="text-align:center" class="muted">⏳ ${t("detecting")}</p>`;
+function photoErrorHtml(msg,detail,showRetry){
+  return `<div class="warn">${esc(msg)}${detail?`<div class="small" dir="ltr" style="opacity:.75;word-break:break-word">${esc(detail)}</div>`:""}</div>
+  ${showRetry?`<button class="btn" onclick="analyzePhoto(window._lastPhoto)">🔁 ${photoMsg("حاول تاني","Retry analysis")}</button>`:""}
+  <button class="btn secondary" style="margin-top:10px" onclick="takePhoto('gallery')">🖼️ ${photoMsg("اختار صورة من المعرض","Pick from gallery")}</button>
+  <p class="muted small">${photoMsg("أو اختار الأصناف يدويًا:","Or tag the items manually:")}</p>
+  <input placeholder="🔍 ${t("searchFood")}" oninput="foodSearchResults2(this.value,'lunch')"><div id="fs2"></div>`;
+}
+async function ensureFoodModel(onStage){
+  if(ortSession)return ortSession;
+  if(!ortSessionPromise){
+    ortSessionPromise=(async()=>{
+      const base=new URL(".",location.href).href; // https://localhost/ in Capacitor
+      if(!window.ort){
+        if(onStage)onStage("runtime");
+        let m;
+        try{m=await import(new URL("vendor/ort.wasm.bundle.min.mjs",base).href)}
+        catch(e){throw photoStageError("runtime",e)}
+        m.env.wasm.wasmPaths=new URL("vendor/",base).href;
+        m.env.wasm.numThreads=1;
+        m.env.wasm.proxy=false;
+        window.ort=m;
+      }
+      if(onStage)onStage("model");
+      let sess;
+      try{sess=await window.ort.InferenceSession.create(new URL("model/food101.onnx",base).href,
+        {executionProviders:["wasm"],graphOptimizationLevel:"all"})}
+      catch(e){throw photoStageError("model",e)}
+      ortSession=sess;
+      return sess;
+    })();
+    // A real load failure must not brick later retries; a timeout race below
+    // does not clear this, so retrying awaits the same in-flight load.
+    ortSessionPromise.catch(()=>{ortSessionPromise=null});
+  }
+  return withPhotoTimeout(ortSessionPromise,90000,"model load");
+}
+async function takePhoto(src){
+  // Warm the model up while the camera/gallery is open (errors surface later,
+  // in analyzePhoto, with a proper message + retry).
+  ensureFoodModel().catch(e=>console.warn("[food-photo] model warm-up failed",e));
+  const Cam=Cap().Camera;
+  if(!Cam){const f=$("photoFile");if(f)f.click();return}
   try{
-    const top=await runFoodModel(dataUrl);
+    // Enum values of @capacitor/camera v7: resultType "dataUrl",
+    // source "CAMERA" | "PHOTOS". width/height cap the returned JPEG so a
+    // full-size gallery photo never lands in memory/localStorage as-is.
+    const img=await Cam.getPhoto({quality:80,width:900,height:900,correctOrientation:true,
+      allowEditing:false,saveToGallery:false,resultType:"dataUrl",
+      source:src==="camera"?"CAMERA":"PHOTOS"});
+    if(!img||!img.dataUrl)throw new Error("camera returned no image data");
+    return analyzePhoto(img.dataUrl);
+  }catch(e){
+    console.error("[food-photo] getPhoto failed",e);
+    const out=$("photoOut");if(!out)return;
+    const m=String(e&&e.message||e);
+    if(/cancel/i.test(m)){out.innerHTML=`<p class="muted small" style="text-align:center">${photoMsg("اتلغت الصورة، جرّب تاني لما تكون جاهز 📸","Photo cancelled — try again when ready 📸")}</p>`;return}
+    const denied=/denied|permission/i.test(m);
+    out.innerHTML=photoErrorHtml(denied
+      ?photoMsg("إذن الكاميرا/الصور اترفض. فعّله من إعدادات التطبيق في الموبايل (الأذونات ← الكاميرا والصور) وبعدين حاول تاني، أو اختار صورة من المعرض:",
+                "Camera/photos permission was denied. Enable it in the phone's app settings (Permissions → Camera & Photos), then retry — or pick from the gallery:")
+      :photoMsg("معرفناش نفتح الكاميرا/المعرض. حاول تاني أو اختار صورة من المعرض:",
+                "Could not open the camera/gallery. Retry, or pick a photo from the gallery:"),
+      m,false);
+  }
+}
+function photoFileChosen(inp){
+  const f=inp.files&&inp.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onerror=()=>{console.error("[food-photo] file read failed",r.error);
+    const out=$("photoOut");if(out)out.innerHTML=photoErrorHtml(
+      photoMsg("معرفناش نقرا الصورة دي، جرّب صورة تانية:","Could not read that image, try another one:"),"",false)};
+  r.onload=async()=>{
+    // Downscale big gallery files to <=900px before analysis/storage.
+    try{analyzePhoto(await downscalePhoto(r.result,900))}
+    catch(e){console.error("[food-photo] downscale failed",e);analyzePhoto(r.result)}
+  };
+  r.readAsDataURL(f);
+}
+function downscalePhoto(dataUrl,max){
+  return new Promise((res,rej)=>{
+    const i=new Image();
+    i.onerror=()=>rej(new Error("image decode failed"));
+    i.onload=()=>{
+      const s=Math.min(1,max/Math.max(i.width,i.height));
+      if(s>=1)return res(dataUrl);
+      const cv=document.createElement("canvas");
+      cv.width=Math.round(i.width*s);cv.height=Math.round(i.height*s);
+      cv.getContext("2d").drawImage(i,0,0,cv.width,cv.height);
+      res(cv.toDataURL("image/jpeg",0.82));
+    };
+    i.src=dataUrl;
+  });
+}
+async function analyzePhoto(dataUrl){
+  if(!dataUrl)return;
+  window._lastPhoto=dataUrl;
+  const stageText={
+    runtime:photoMsg("بنجهّز محرك التعرف على الأكل…","Loading the food-recognition engine…"),
+    model:photoMsg("بنحمّل نموذج الأكل (أول مرة ممكن تاخد ثواني)…","Loading the food model (first time can take a few seconds)…"),
+    analyze:photoMsg("بنحلل الصورة…","Analyzing the photo…")};
+  const showStage=st=>{const el=$("photoStage");if(el)el.textContent="⏳ "+(stageText[st]||stageText.analyze)};
+  $("photoOut").innerHTML=`<img class="photo" src="${dataUrl}"><p id="photoStage" style="text-align:center" class="muted">⏳ ${stageText[ortSession?"analyze":"model"]}</p>`;
+  try{
+    const top=await runFoodModel(dataUrl,showStage);
     window._photo=dataUrl;window._detected=top.map(x=>({...x,grams:window.FOOD101[x.idx][6],on:x.conf>=0.15}));
     renderDetected();
   }catch(e){
-    $("photoOut").innerHTML=`<img class="photo" src="${dataUrl}"><div class="warn">${lang==="ar"?"النموذج مش متاح في النسخة دي (بيتولد وقت البناء). اختار الأصناف يدويًا:":"Model not bundled in this build. Tag manually:"}</div>
-    <input placeholder="🔍 ${t("searchFood")}" oninput="foodSearchResults2(this.value,'lunch')"><div id="fs2"></div>`;
+    console.error("[food-photo] analysis failed",e);
+    const stage=e&&e.photoStage;
+    const msg=(stage==="runtime"||stage==="model")
+      ?photoMsg("نموذج التعرف على الأكل معرفش يتحمّل على الجهاز ده. حاول تاني، ولو فضلت المشكلة اختار الأصناف يدويًا:",
+                "The food-recognition model could not load on this device. Retry, or tag the items manually:")
+      :stage==="timeout"
+      ?photoMsg("التحليل خد وقت طويل ووقفناه. حاول تاني بصورة أوضح:",
+                "Analysis took too long and was stopped. Retry with a clearer photo:")
+      :photoMsg("تحليل الصورة فشل. حاول تاني بصورة أوضح وإضاءة أحسن، أو اختار الأصناف يدويًا:",
+                "Photo analysis failed. Retry with a clearer, well-lit photo, or tag the items manually:");
+    $("photoOut").innerHTML=`<img class="photo" src="${dataUrl}">`+photoErrorHtml(msg,String(e&&e.message||e),true);
   }
 }
-async function runFoodModel(dataUrl){
-  if(!window.ort){
-    const m=await import("./vendor/ort.wasm.bundle.min.mjs");
-    window.ort=m;ort.env.wasm.wasmPaths="./vendor/";ort.env.wasm.numThreads=1;
-  }
-  if(!ortSession)ortSession=await ort.InferenceSession.create("model/food101.onnx");
-  const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=dataUrl});
+async function runFoodModel(dataUrl,onStage){
+  const sess=await ensureFoodModel(onStage);
+  if(onStage)onStage("analyze");
+  const img=await new Promise((res,rej)=>{const i=new Image();
+    i.onload=()=>res(i);i.onerror=()=>rej(photoStageError("image",new Error("image decode failed")));i.src=dataUrl});
   const cv=document.createElement("canvas");cv.width=cv.height=224;const ctx=cv.getContext("2d");
-  const s=Math.min(img.width,img.height);ctx.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,224,224);
+  // Equivalent to torchvision Resize(256)+CenterCrop(224): crop the central
+  // square of side min*224/256, then scale to 224x224.
+  const s=Math.min(img.width,img.height)*224/256;
+  ctx.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,224,224);
   const px=ctx.getImageData(0,0,224,224).data;
+  // ImageNet normalization (verified against the bundled model in Node:
+  // pizza/fries/caesar/pancakes classify correctly with these values).
   const mean=[0.485,0.456,0.406],std=[0.229,0.224,0.225],input=new Float32Array(3*224*224);
   for(let i=0;i<224*224;i++)for(let c=0;c<3;c++)input[c*224*224+i]=(px[i*4+c]/255-mean[c])/std[c];
-  const out=await ortSession.run({[ortSession.inputNames[0]]:new ort.Tensor("float32",input,[1,3,224,224])});
-  const logits=[...out[ortSession.outputNames[0]].data];
+  let out;
+  try{out=await withPhotoTimeout(
+    sess.run({[sess.inputNames[0]]:new window.ort.Tensor("float32",input,[1,3,224,224])}),60000,"inference")}
+  catch(e){throw e&&e.photoStage?e:photoStageError("inference",e)}
+  const logits=[...out[sess.outputNames[0]].data];
+  if(logits.length!==101||!window.FOOD101||window.FOOD101.length!==101)
+    throw photoStageError("inference",new Error("unexpected model output: "+logits.length+" classes"));
   const mx=Math.max(...logits),ex=logits.map(v=>Math.exp(v-mx)),sum=ex.reduce((a,b)=>a+b,0);
   return ex.map((v,i)=>({idx:i,conf:v/sum})).sort((a,b)=>b.conf-a.conf).slice(0,5);
 }
@@ -942,9 +1067,14 @@ function buildPdf(jpegs){
     if(done)return;done=true;$("splash").classList.add("hidden");
     if(firstRun){
       $("app").classList.remove("hidden");$("bottomnav").classList.add("hidden");$("topbar").classList.add("hidden");$("view").classList.add("noheader");
-      $("view").innerHTML=`<div class="card glass" style="text-align:center"><div style="width:100px;height:100px;margin:auto">${HUDHUD_SVG}</div>
-      <h2>${t("chooseLang")}</h2>
-      ${Object.entries(LANGS).map(([k,v])=>`<button class="lang-card ${k===lang?"selected":""}" onclick="lang='${k}';localStorage.setItem('tam-lang-chosen','1');applyLang();loadDB();scheduleNotifications();render()">${v.name}</button>`).join("")}</div>`;
+      const LANG_EN={ar:"Arabic",en:"English",fr:"French",es:"Spanish",tr:"Turkish",ur:"Urdu"};
+      $("view").innerHTML=`<div class="lang-screen">
+      <div class="lang-hero"><div class="lang-logo">${LOGO_IMG}</div>
+      <h1 class="lang-app">${t("app")}</h1>
+      <p class="lang-welcome">${t("welcome")}</p>
+      <p class="lang-tagline">${t("tagline")}</p></div>
+      <h2 class="lang-title">${t("chooseLang")}</h2>
+      <div class="lang-list">${Object.entries(LANGS).map(([k,v])=>`<button class="lang-card ${k===lang?"selected":""}" dir="${v.dir}" aria-pressed="${k===lang}" onclick="lang='${k}';localStorage.setItem('tam-lang-chosen','1');applyLang();loadDB();scheduleNotifications();render()"><span class="lang-code" aria-hidden="true">${k.toUpperCase()}</span><span class="lang-names"><b>${v.name}</b><small>${LANG_EN[k]}</small></span><span class="lang-check" aria-hidden="true">✓</span></button>`).join("")}</div></div>`;
       return;
     }
     loadDB();scheduleNotifications();render();
