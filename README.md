@@ -56,6 +56,8 @@ cd android && ./gradlew assembleDebug
 تمرينتك مش جهاز طبي ومش بيخصّص أو يعالج أي حالة. لو أقل من 18 أو حامل/بترضعي أو عندك سكري أو اضطراب أكل أو أي حالة صحية، استشير دكتور قبل عجز سعرات أو تمرين شديد.
 
 ## v1.1.0 — Athletic redesign (black / white / blue)
-- Full modern sporty redesign: dark black/blue theme (light white/blue toggle in Settings), glassy cards, blue-gradient calorie ring, visual pick-cards + sliders in onboarding with live BMI/TDEE preview, food category chips + portion steppers, photo scan frame with confidence bars, exercise demo player + thumbnail grid, workout session steppers + rest hero, blue-gradient trend charts, modern chat UI.
+- Full modern sporty redesign: light white/light-gray theme with black buttons and blue writing by default (dark black/blue toggle in Settings), glassy cards, blue-gradient calorie ring, visual pick-cards + sliders in onboarding with live BMI/TDEE preview, food category chips + portion steppers, photo scan frame with confidence bars, exercise demo player + thumbnail grid, workout session steppers + rest hero, blue-gradient trend charts, modern chat UI.
 - Body Calorie Measurement screen: Mifflin-St Jeor + Katch-McArdle (body-fat %), detailed activity (job/steps/training), safe goal-rate slider, macro presets + protein g/kg, BMI/healthy range, projected goal date, adaptive TDEE from logged intake vs weight trend, target history.
 - هدهد/Koki upgraded: context memory and follow-ups («والبروتين؟», «بدّلها», «أخف»), fuzzy Arabic dialect matching, rich actionable cards (add meal/plan to diary, start workout, swap exercise), typing indicator + streamed replies, voice input where available, 118 FAQ entries. Still fully on-device, no API.
+
+- Mohamed theme: default background white leaning to lightest gray (`#f4f6f8`/`#eef1f4`), black buttons, blue headings/key numbers/text (`#0057d9`/`#0a4fd6` on light surfaces); dark mode remains optional in Settings.
