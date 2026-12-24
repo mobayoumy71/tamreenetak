@@ -315,54 +315,185 @@ function renderDetected(){
   <button class="btn" onclick="confirmDetected()">${t("save")}</button>`;
 }
 
-/* ---------- workout: cards with demo thumbnails ---------- */
+/* ---------- workout (simple): today's workout first, the rest one tap away ----------
+   Overrides the older all-in-one workout page (app-part2.js). Data model and
+   logging stay untouched: startPlanDay / startFreeWorkout / finishWorkout /
+   startRest / cardioModal / editWorkout still live in app-part2.js, and هدهد
+   actions (chatStartWorkout -> startPlanDay, exerciseDetail) keep working. */
+let workoutTab="today"; /* today | exercises | plans | history */
+let sessionIdx=0, sessionForId=null, sessionDetails=false, sessionAddOpen=false;
+const wkEnc=s=>encodeURIComponent(String(s)).replace(/'/g,"%27");
+const wkDec=s=>decodeURIComponent(s);
+function exByName(nameEn){return window.EXERCISES.find(x=>x[1]===nameEn)}
+function todayPlan(){
+  const plan=(window.PLANS||[]).find(p=>p.id===DB.planId);
+  if(!plan||!plan.days.length)return{plan:null,day:null};
+  return{plan,day:plan.days[DB.workouts.filter(w=>w.planId===DB.planId).length%plan.days.length]};
+}
+function defaultSets(nameEn){
+  const last=lastPerformance(nameEn);
+  return last?last.sets.map(s=>({weight:s.weight,reps:s.reps,done:false}))
+    :[{weight:20,reps:10,done:false},{weight:20,reps:10,done:false},{weight:20,reps:10,done:false}];
+}
+function lastSetsMap(){
+  const m={};
+  DB.workouts.forEach(w=>(w.exercises||[]).forEach(ex=>{if(ex.sets&&ex.sets.length)m[ex.nameEn]=ex.sets}));
+  return m;
+}
+const setsLabel=sets=>sets&&sets.length?sets.length+"×"+sets[0].reps:"3×10";
+function ensureExImages(){
+  if(exImages)return;
+  loadExImages().then(()=>{if(view==="workout"&&!activeWorkout)render()});
+}
+/* Tapping «التمرين» in the bottom nav always lands on today's workout. */
+function go(v){
+  if(v==="workout"&&!activeWorkout)workoutTab="today";
+  view=v;render();$("view").scrollTop=0;
+}
+function goWorkout(tab){workoutTab=tab;view="workout";render();$("view").scrollTop=0}
+function wkSubHead(title){
+  return `<div class="wk-subhead">
+    <button class="wk-back" onclick="goWorkout('today')"><span class="wk-arrow">›</span> ${L("رجوع","Back")}</button>
+    <h2>${title}</h2></div>`;
+}
 function exThumb(e){
   const imgs=exImages&&exImages[e[1]];
   if(imgs&&imgs.length)return `<img class="ex-thumb" loading="lazy" src="${imgs[0]}" alt="">`;
   return `<span class="ex-thumb ex-thumb-fallback">🏋️</span>`;
 }
+function exRowHtml(e,setsMap){
+  return `<button class="wk-row" onclick="exerciseDetail(wkDec('${wkEnc(e[1])}'))">
+    ${exThumb(e)}
+    <span class="grow wk-row-main"><b>${esc(exName(e))}</b>
+      <span class="muted small">${esc(e[2])}</span></span>
+    <span class="wk-sets">${setsLabel(setsMap&&setsMap[e[1]])}</span>
+  </button>`;
+}
+
+/* ----- workout home: one big button + today's list + three small links ----- */
+function renderWorkout(){
+  if(activeWorkout)return renderSession();
+  ensureExImages();
+  if(workoutTab==="exercises")return renderExercisesTab();
+  if(workoutTab==="plans")return renderPlansTab();
+  if(workoutTab==="history")return renderHistoryTab();
+  const{plan,day}=todayPlan(),setsMap=lastSetsMap();
+  $("view").innerHTML=`<h2 class="section-title">🏋️ ${t("todayWorkout")}</h2>
+  <div class="card wk-today">
+    ${day?`<div class="wk-today-title">${esc(day.titleAr)}</div>
+      <p class="muted small wk-today-sub">${esc(AR()||lang==="ur"?plan.nameAr:plan.nameEn)} · ${day.exercises.length} ${t("exercises")}</p>
+      <button class="btn wk-big-btn" onclick="startPlanDay()">▶️ ${L("ابدأ تمرين النهاردة","Start today's workout")}</button>`
+    :`<div class="wk-today-title">${L("لسه مخترتش خطة","No plan chosen yet")}</div>
+      <p class="muted small wk-today-sub">${L("اختار خطة مرة واحدة، وبعدها تمرين كل يوم هيظهر هنا جاهز على طول.","Pick a plan once — then each day's workout shows up here ready to start.")}</p>
+      <button class="btn wk-big-btn" onclick="goWorkout('plans')">📋 ${t("choosePlan")}</button>`}
+  </div>
+  ${day?`<div class="card wk-list-card">${day.exercises.map(n=>{const e=exByName(n);return e?exRowHtml(e,setsMap):""}).join("")}</div>`:""}
+  <div class="wk-links">
+    <button onclick="goWorkout('exercises')">📚 ${L("كل التمارين","All exercises")}</button>
+    <button onclick="goWorkout('plans')">📋 ${t("plans")}</button>
+    <button onclick="goWorkout('history')">🕘 ${t("history")}</button>
+  </div>`;
+}
+
+/* ----- all exercises: search + muscle chips only, clean rows ----- */
+function renderExercisesTab(){
+  exFilter.equip="";
+  const muscles=[...new Set(window.EXERCISES.map(e=>e[2]))];
+  $("view").innerHTML=`${wkSubHead("📚 "+L("كل التمارين","All exercises"))}
+  <div class="card wk-list-card">
+    <input class="wk-search" placeholder="🔍 ${L("دوّر على تمرين…","Search exercises…")}"
+      value="${esc(exFilter.q)}" oninput="exFilter.q=this.value;renderWorkoutList()">
+    <div class="chips wk-chips">
+      <button class="chip ${!exFilter.muscle?"on":""}" onclick="exFilter.muscle='';render()">${t("allFilter")}</button>
+      ${muscles.map(m=>`<button class="chip ${exFilter.muscle===m?"on":""}" onclick="exFilter.muscle='${esc(m)}';render()">${esc(m)}</button>`).join("")}
+    </div>
+    <p class="muted small wk-count" id="exCount"></p>
+    <div id="exList"></div>
+  </div>`;
+  renderWorkoutList();
+}
 function exListHtml(list){
-  return `<div class="ex-grid">${list.map(e=>`
-    <button class="ex-card" onclick="exerciseDetail('${esc(e[1])}')">
-      ${exThumb(e)}
-      <span class="ex-play">▶</span>
-      <b>${esc(exName(e))}</b>
-      <span class="muscle-tag">${esc(e[2])}</span>
-      <span class="muted small">${esc(e[3])} · ${esc(e[4])}</span>
-    </button>`).join("")}</div>`;
+  if(!list.length)return `<div class="empty"><span class="ic">🔍</span>${L("مفيش تمرين بالاسم ده","No exercise matches")}</div>`;
+  const setsMap=lastSetsMap();
+  return `<div class="wk-list">${list.map(e=>exRowHtml(e,setsMap)).join("")}</div>`;
 }
 function renderWorkoutList(){
-  const list=window.EXERCISES.filter(e=>(!exFilter.muscle||e[2]===exFilter.muscle)
-    &&(!exFilter.equip||e[3]===exFilter.equip)
-    &&(!exFilter.q||norm(e[0]).includes(norm(exFilter.q))||norm(e[1]).includes(norm(exFilter.q)))).slice(0,60);
-  $("exList").innerHTML=exListHtml(list);
+  const el=$("exList");if(!el)return;
+  const all=window.EXERCISES.filter(e=>(!exFilter.muscle||e[2]===exFilter.muscle)
+    &&(!exFilter.q||norm(e[0]).includes(norm(exFilter.q))||norm(e[1]).includes(norm(exFilter.q))));
+  el.innerHTML=exListHtml(all.slice(0,60));
+  const c=$("exCount");
+  if(c)c.textContent=all.length>60
+    ?L("عرض أول 60 من "+all.length+" — دوّر أو اختار عضلة","Showing first 60 of "+all.length+" — search or pick a muscle")
+    :all.length+" "+t("exercises");
 }
+
+/* ----- plans (+ free workout / cardio live here, out of the way) ----- */
+function renderPlansTab(){
+  $("view").innerHTML=`${wkSubHead("📋 "+t("plans"))}
+  <div class="card wk-list-card">
+    ${(window.PLANS||[]).map(p=>`<div class="listitem"><div class="grow">
+      <b>${esc(AR()||lang==="ur"?p.nameAr:p.nameEn)}</b>
+      <div class="muted small">${p.days.length} ${t("day")} · ${p.days.map(d=>esc(d.titleAr)).join(" / ")}</div></div>
+      ${DB.planId===p.id?`<span class="chip on shrink">✓ ${L("خطتك","Your plan")}</span>`
+        :`<button class="btn small shrink" onclick="DB.planId='${esc(p.id)}';saveDB();goWorkout('today')">${L("اختارها","Choose")}</button>`}
+    </div>`).join("")}
+  </div>
+  <div class="wk-links">
+    <button onclick="startFreeWorkout()">🆓 ${t("freeWorkout")}</button>
+    <button onclick="cardioModal()">🏃 ${t("cardio")}</button>
+  </div>`;
+}
+
+/* ----- history ----- */
+function renderHistoryTab(){
+  $("view").innerHTML=`${wkSubHead("🕘 "+t("history"))}
+  ${DB.workouts.length?`<div class="card wk-list-card">
+    ${[...DB.workouts].reverse().slice(0,30).map(w=>`<div class="listitem"><div class="grow">
+      <b>${esc(w.title)}</b>
+      <div class="muted small">${w.date} · ${w.exercises?w.exercises.length:0} ${t("exercises")}${w.kcal?" · ~"+Math.round(w.kcal)+" "+t("kcal"):""}</div></div>
+      <button class="iconbtn" onclick="editWorkout('${esc(w.id)}')">✏️</button>
+      <button class="iconbtn" onclick="confirmBox('${t("del")}?',()=>{DB.workouts=DB.workouts.filter(x=>x.id!=='${esc(w.id)}');saveDB();render()})">🗑️</button>
+    </div>`).join("")}</div>`
+  :`<div class="card"><div class="empty"><span class="ic">🏋️</span>${t("emptyWorkout")}</div></div>`}`;
+}
+
+/* ----- exercise detail: demo, sets×reps, one button, cues collapsed ----- */
 async function exerciseDetail(nameEn){
-  const e=window.EXERCISES.find(x=>x[1]===nameEn);if(!e)return;
+  const e=exByName(nameEn);if(!e)return;
   const imgs=(await loadExImages())[nameEn];
   const alt=window.EXERCISES.filter(x=>x[2]===e[2]&&x[1]!==nameEn).slice(0,5);
-  const last=lastPerformance(nameEn);
+  const last=lastPerformance(nameEn),sets=defaultSets(nameEn);
+  const inSession=!!(activeWorkout&&activeWorkout.exercises.some(x=>x.nameEn===nameEn));
   modal(`<div class="player">
     ${imgs&&imgs.length?`<img id="demoImg" src="${imgs[0]}" loading="lazy" class="player-img">`
       :`<div class="player-stick">${stickDemo(e[2])}</div>`}
     <div class="player-badge">▶ ${L("عرض متحرك","Animated demo")}</div>
-    ${imgs&&imgs.length>1?`<div class="player-controls">
-      <button class="iconbtn" id="demoBtn" onclick="toggleDemo(${JSON.stringify(imgs).replace(/"/g,"&quot;")})">⏸️</button>
-      <div class="pill-nav">
-        ${[[1200,"0.5x"],[800,"1x"],[450,"1.75x"]].map(([v,l])=>`<button class="navpill ${demoSpeed===v?"on":""}"
-          onclick="demoSpeed=${v};restartDemo();exerciseDetailRefreshSpeed(this)">${l}</button>`).join("")}
-      </div></div>`:""}
+    ${imgs&&imgs.length>1?`<button class="iconbtn wk-demo-btn" id="demoBtn"
+      onclick="toggleDemo(${JSON.stringify(imgs).replace(/"/g,"&quot;")})">⏸️</button>`:""}
   </div>
-  <h2 style="margin:12px 0 2px">${esc(exName(e))}</h2>
-  <p><span class="muscle-tag">${esc(e[2])}</span> <span class="badge">${esc(e[3])}</span> <span class="badge">${esc(e[4])}</span></p>
-  <div class="ok">💡 ${esc(e[5])}</div>
-  ${last?`<p class="muted">${t("lastTime")}: ${last.sets.map(s=>s.weight+"kg×"+s.reps).join(" · ")} ·
-    ${t("oneRm")} ≈ ${Math.round(Math.max(...last.sets.map(s=>s.weight*(1+s.reps/30))))}kg</p>`:""}
-  <p class="muted small">${L("بدائل لنفس العضلة:","Alternatives:")}</p>
-  <div class="chips">${alt.map(a=>`<button class="chip" onclick="exerciseDetail('${esc(a[1])}')">${esc(exName(a))}</button>`).join("")}</div>
-  <a class="btn secondary" style="text-decoration:none" target="_blank"
-    href="https://www.youtube.com/results?search_query=${encodeURIComponent(nameEn+" exercise form")}">
-    ${L("🎬 شاهد فيديو (أونلاين)","🎬 Watch video (online)")}</a>`);
+  <h2 class="wk-detail-name">${esc(exName(e))}</h2>
+  <p class="wk-detail-meta"><span class="muscle-tag">${esc(e[2])}</span>
+    <b>${sets.length} ${t("sets")} × ${sets[0].reps} ${t("reps")}</b>
+    ${last?`<span class="muted small">· ${t("lastTime")} ${Math.max(...last.sets.map(s=>s.weight))}kg</span>`:""}</p>
+  <button class="btn wk-big-btn" onclick="${activeWorkout
+      ?`addExerciseToSession(wkDec('${wkEnc(nameEn)}'))`
+      :`startSingleExercise(wkDec('${wkEnc(nameEn)}'))`}">${
+    activeWorkout
+      ?(inSession?"🏋️ "+L("روح للتمرين ده في جلستك","Go to it in your session")
+                 :"➕ "+L("ضيفه لتمرينك","Add to your workout"))
+      :"▶️ "+L("ابدأ التمرين ده","Start this exercise")}</button>
+  <details class="wk-cues">
+    <summary>💡 ${L("طريقة الأداء الصح","How to do it right")}</summary>
+    <p>${esc(e[5])}</p>
+    <p class="muted small">${esc(e[3])} · ${esc(e[4])}${last
+      ?` · ${t("oneRm")} ≈ ${Math.round(Math.max(...last.sets.map(s=>s.weight*(1+s.reps/30))))}kg`:""}</p>
+    ${alt.length?`<p class="muted small">${L("بدائل لنفس العضلة:","Alternatives:")}</p>
+      <div class="chips">${alt.map(a=>`<button class="chip" onclick="exerciseDetail(wkDec('${wkEnc(a[1])}'))">${esc(exName(a))}</button>`).join("")}</div>`:""}
+    <a class="btn secondary" style="text-decoration:none" target="_blank"
+      href="https://www.youtube.com/results?search_query=${encodeURIComponent(nameEn+" exercise form")}">
+      ${L("🎬 شاهد فيديو (أونلاين)","🎬 Watch video (online)")}</a>
+  </details>`);
   if(imgs&&imgs.length>1)startDemo(imgs);
 }
 function exerciseDetailRefreshSpeed(btn){
@@ -381,50 +512,144 @@ function stickDemo(muscle){
   <rect x="34" y="72" width="56" height="16" rx="8" fill="#0057d9"/><rect x="110" y="72" width="56" height="16" rx="8" fill="#0057d9"/></g>
   <text x="100" y="156" text-anchor="middle" font-size="13" fill="#496581">${esc(muscle)}</text></svg>`;
 }
+function startSingleExercise(nameEn){
+  const e=exByName(nameEn);
+  activeWorkout={id:uid(),date:todayStr(),title:e?exName(e):nameEn,planId:null,
+    exercises:[{nameEn,sets:defaultSets(nameEn)}]};
+  workoutTab="today";closeModal();view="workout";render();
+}
+function addExerciseToSession(nameEn){
+  if(!activeWorkout)return startSingleExercise(nameEn);
+  let i=activeWorkout.exercises.findIndex(x=>x.nameEn===nameEn);
+  if(i<0){activeWorkout.exercises.push({nameEn,sets:defaultSets(nameEn)});i=activeWorkout.exercises.length-1}
+  sessionIdx=i;sessionAddOpen=false;closeModal();view="workout";render();
+}
 
-/* ---------- workout session: steppers + rest hero ---------- */
-function renderSession(){
-  $("view").innerHTML=`<h2 class="section-title">🏋️ ${esc(activeWorkout.title)}</h2>
-  <div class="card rest-hero">
-    <div class="muted small">${t("rest")}</div>
-    <div class="timer" id="restClock">--:--</div>
-    <div class="chips" style="justify-content:center">
-      ${[60,90,120,180].map(s=>`<button class="chip" onclick="startRest(${s})">${s}s</button>`).join("")}
-    </div></div>
-  ${activeWorkout.exercises.map((ex,ei)=>{
-    const e=window.EXERCISES.find(x=>x[1]===ex.nameEn);
-    const last=lastPerformance(ex.nameEn);
-    const sug=last?Math.max(...last.sets.map(s=>s.weight))+2.5:null;
-    return `<div class="card">
-    <div class="row"><h3 style="flex:1;margin:0">${e?esc(exName(e)):esc(ex.nameEn)}</h3>
-      <button class="iconbtn shrink" onclick="exerciseDetail('${esc(ex.nameEn)}')">▶️</button>
-      <button class="iconbtn shrink" onclick="activeWorkout.exercises.splice(${ei},1);render()">🗑️</button></div>
-    ${last?`<p class="muted small">${t("lastTime")}: ${last.sets.map(s=>s.weight+"×"+s.reps).join(" · ")} ·
-      💡 ${t("suggested")}: ${sug}kg</p>`:""}
-    <div class="set-head"><span>#</span><span>kg</span><span>${t("reps")}</span><span>✓</span></div>
-    ${ex.sets.map((s,si)=>`<div class="setrow ${s.done?"set-done":""}"><b>${si+1}</b>
-      <div class="stepper">
-        <button class="step-btn" onclick="setStep(${ei},${si},'weight',-2.5)">−</button>
-        <input type="number" value="${s.weight}" onchange="activeWorkout.exercises[${ei}].sets[${si}].weight=num(this.value)" aria-label="kg">
-        <button class="step-btn" onclick="setStep(${ei},${si},'weight',2.5)">＋</button></div>
-      <div class="stepper">
-        <button class="step-btn" onclick="setStep(${ei},${si},'reps',-1)">−</button>
-        <input type="number" value="${s.reps}" onchange="activeWorkout.exercises[${ei}].sets[${si}].reps=num(this.value)" aria-label="reps">
-        <button class="step-btn" onclick="setStep(${ei},${si},'reps',1)">＋</button></div>
-      <button class="iconbtn done-btn ${s.done?"on":""}"
-        onclick="activeWorkout.exercises[${ei}].sets[${si}].done=!activeWorkout.exercises[${ei}].sets[${si}].done;
-          if(activeWorkout.exercises[${ei}].sets[${si}].done)startRest(90);render()">✓</button>
-    </div>`).join("")}
-    <button class="btn ghost small" onclick="activeWorkout.exercises[${ei}].sets.push({weight:20,reps:10,done:false});render()">＋ ${t("sets")}</button>
-    </div>`}).join("")}
-  <div class="card"><input placeholder="🔍 ${t("addExercise")}" oninput="sessionExSearch(this.value)">
-    <div id="sesEx"></div></div>
-  <button class="btn" onclick="finishWorkout()">✅ ${t("finishWorkout")}</button>
-  <button class="btn danger" style="margin-top:10px" onclick="activeWorkout=null;clearInterval(restInt);render()">${t("cancel")}</button>`;
+/* ----- session: one exercise big, rest timer prominent, stats behind «تفاصيل» ----- */
+function bestWeight(nameEn){
+  let best=0;
+  DB.workouts.forEach(w=>(w.exercises||[]).forEach(ex=>{
+    if(ex.nameEn===nameEn)(ex.sets||[]).forEach(s=>{if(s.weight>best)best=s.weight})}));
+  return best;
+}
+function sessionGo(i){sessionIdx=i;sessionDetails=false;render();$("view").scrollTop=0}
+function toggleSetDone(ei,si){
+  const s=activeWorkout.exercises[ei].sets[si];
+  s.done=!s.done;render();
+  if(s.done)startRest(90);
+}
+function addSet(ei){
+  const sets=activeWorkout.exercises[ei].sets,lastSet=sets[sets.length-1];
+  sets.push({weight:lastSet?lastSet.weight:20,reps:lastSet?lastSet.reps:10,done:false});
+  render();
+}
+function removeSessionExercise(ei){
+  activeWorkout.exercises.splice(ei,1);
+  sessionIdx=Math.max(0,Math.min(sessionIdx,activeWorkout.exercises.length-1));
+  sessionDetails=false;render();
 }
 function setStep(ei,si,key,d){
   const s=activeWorkout.exercises[ei].sets[si];
-  s[key]=Math.max(0,Math.round((s[key]+d)*10)/10);render();
+  s[key]=Math.max(0,Math.round((s[key]+d)*10)/10);
+  const el=$("set-"+ei+"-"+si+"-"+key);
+  if(el)el.value=s[key];else render();
+}
+function sessionExSearch(q){
+  const el=$("sesEx");if(!el)return;
+  if(!norm(q)){el.innerHTML="";return}
+  el.innerHTML=window.EXERCISES
+    .filter(e=>norm(e[0]).includes(norm(q))||norm(e[1]).includes(norm(q))||norm(e[2]).includes(norm(q)))
+    .slice(0,10)
+    .map(e=>`<div class="listitem">${exThumb(e)}<div class="grow"><b>${esc(exName(e))}</b>
+      <div class="muted small">${esc(e[2])}</div></div>
+      <button class="btn small shrink" onclick="addExerciseToSession(wkDec('${wkEnc(e[1])}'))">${t("add")}</button></div>`).join("")
+    ||`<p class="muted small">${L("مفيش تمرين بالاسم ده","No exercise matches")}</p>`;
+}
+function renderSession(){
+  if(sessionForId!==activeWorkout.id){
+    sessionForId=activeWorkout.id;sessionIdx=0;sessionDetails=false;sessionAddOpen=false;workoutTab="today";
+  }
+  const exs=activeWorkout.exercises;
+  const head=`<div class="wk-session-head"><span class="muted small">🏋️ ${esc(activeWorkout.title)}</span>
+    ${exs.length?`<span class="badge">${L("تمرين","Exercise")} ${Math.min(sessionIdx+1,exs.length)} ${L("من","of")} ${exs.length}</span>`:""}</div>`;
+  if(!exs.length){
+    $("view").innerHTML=`${head}
+    <div class="card"><div class="empty"><span class="ic">🏋️</span>
+      ${L("اختار أول تمرين وابدأ","Pick your first exercise")}</div>
+      <input placeholder="🔍 ${L("دوّر بالاسم أو العضلة…","Search by name or muscle…")}" oninput="sessionExSearch(this.value)">
+      <div id="sesEx"></div></div>
+    <button class="wk-textlink" onclick="activeWorkout=null;clearInterval(restInt);render()">${t("cancel")}</button>`;
+    return;
+  }
+  sessionIdx=Math.max(0,Math.min(sessionIdx,exs.length-1));
+  const ex=exs[sessionIdx],e=exByName(ex.nameEn),ei=sessionIdx;
+  const totalSets=exs.reduce((a,x)=>a+x.sets.length,0);
+  const doneSets=exs.reduce((a,x)=>a+x.sets.filter(s=>s.done).length,0);
+  const last=lastPerformance(ex.nameEn);
+  const volume=exs.reduce((a,x)=>a+x.sets.filter(s=>s.done).reduce((b,s)=>b+s.weight*s.reps,0),0);
+  const cur1rm=Math.round(Math.max(0,...ex.sets.map(s=>s.weight*(1+s.reps/30))));
+  const pr=Math.max(bestWeight(ex.nameEn),Math.max(0,...ex.sets.map(s=>s.weight)));
+  $("view").innerHTML=`${head}
+  <div class="bar wk-progress"><i style="width:${totalSets?doneSets/totalSets*100:0}%"></i></div>
+  <div class="card wk-current">
+    <button class="wk-current-head" onclick="exerciseDetail(wkDec('${wkEnc(ex.nameEn)}'))">
+      ${e?exThumb(e):`<span class="ex-thumb ex-thumb-fallback">🏋️</span>`}
+      <span class="grow wk-row-main"><b class="wk-current-name">${e?esc(exName(e)):esc(ex.nameEn)}</b>
+        <span class="muted small">${e?esc(e[2])+" · ":""}${L("اضغط لعرض الحركة","Tap to see the demo")} ▶</span></span>
+    </button>
+    <div class="set-head wk-set-head"><span>#</span><span>kg</span><span>${t("reps")}</span><span>✓</span></div>
+    ${ex.sets.map((s,si)=>`<div class="setrow wk-setrow ${s.done?"set-done":""}"><b>${si+1}</b>
+      <div class="stepper wk-stepper">
+        <button class="step-btn" onclick="setStep(${ei},${si},'weight',-2.5)">−</button>
+        <input id="set-${ei}-${si}-weight" type="number" value="${s.weight}"
+          onchange="activeWorkout.exercises[${ei}].sets[${si}].weight=num(this.value)" aria-label="kg">
+        <button class="step-btn" onclick="setStep(${ei},${si},'weight',2.5)">＋</button></div>
+      <div class="stepper wk-stepper">
+        <button class="step-btn" onclick="setStep(${ei},${si},'reps',-1)">−</button>
+        <input id="set-${ei}-${si}-reps" type="number" value="${s.reps}"
+          onchange="activeWorkout.exercises[${ei}].sets[${si}].reps=num(this.value)" aria-label="reps">
+        <button class="step-btn" onclick="setStep(${ei},${si},'reps',1)">＋</button></div>
+      <button class="iconbtn done-btn ${s.done?"on":""}" onclick="toggleSetDone(${ei},${si})"
+        aria-label="✓">✓</button>
+    </div>`).join("")}
+    <button class="btn ghost small" onclick="addSet(${ei})">＋ ${t("sets")}</button>
+  </div>
+  <div class="card rest-hero wk-rest">
+    <div class="muted small">⏱️ ${t("restTimer")}</div>
+    <div class="timer" id="restClock">--:--</div>
+    <div class="chips" style="justify-content:center">
+      ${[60,90,120,180].map(s=>`<button class="chip" onclick="startRest(${s})">${s}s</button>`).join("")}
+    </div>
+  </div>
+  <div class="row wk-session-nav">
+    ${ei<exs.length-1
+      ?`<button class="btn wk-big-btn" onclick="sessionGo(${ei+1})">${L("التمرين اللي بعده","Next exercise")} <span class="wk-arrow">›</span></button>
+        <button class="btn ghost shrink" onclick="finishWorkout()">✅ ${t("finishWorkout")}</button>`
+      :`<button class="btn wk-big-btn" onclick="finishWorkout()">✅ ${t("finishWorkout")}</button>`}
+  </div>
+  ${ei>0?`<button class="wk-textlink" onclick="sessionGo(${ei-1})"><span class="wk-arrow wk-arrow-back">›</span> ${L("التمرين اللي قبله","Previous exercise")}</button>`:""}
+  <div class="card wk-list-card">
+    ${exs.map((x,i)=>{const xe=exByName(x.nameEn),d=x.sets.filter(s=>s.done).length;
+      return `<button class="wk-row wk-mini-row ${i===ei?"on":""}" onclick="sessionGo(${i})">
+        <span class="grow wk-row-main"><b>${xe?esc(exName(xe)):esc(x.nameEn)}</b></span>
+        <span class="wk-sets">${d}/${x.sets.length} ✓</span></button>`}).join("")}
+    ${sessionAddOpen
+      ?`<input placeholder="🔍 ${t("addExercise")}" oninput="sessionExSearch(this.value)"><div id="sesEx"></div>`
+      :`<button class="btn ghost small" onclick="sessionAddOpen=true;render()">＋ ${t("addExercise")}</button>`}
+  </div>
+  <button class="wk-textlink" onclick="sessionDetails=!sessionDetails;render()">
+    ${sessionDetails?L("إخفاء التفاصيل","Hide details"):L("تفاصيل","Details")} ${sessionDetails?"▴":"▾"}</button>
+  ${sessionDetails?`<div class="card wk-list-card">
+    <div class="listitem"><div class="grow">${L("الحجم المنجز","Volume done")}</div><b>${Math.round(volume)} kg</b></div>
+    <div class="listitem"><div class="grow">${t("oneRm")}</div><b>≈ ${cur1rm} kg</b></div>
+    <div class="listitem"><div class="grow">🏆 ${t("records")}</div><b>${pr} kg</b></div>
+    ${last?`<div class="listitem"><div class="grow">${t("lastTime")}</div>
+      <b>${last.sets.map(s=>s.weight+"×"+s.reps).join(" · ")}</b></div>
+      <div class="listitem"><div class="grow">💡 ${t("suggested")}</div>
+      <b>${Math.max(...last.sets.map(s=>s.weight))+2.5} kg</b></div>`:""}
+    <button class="btn danger small" onclick="removeSessionExercise(${ei})">🗑️ ${L("شيل التمرين ده","Remove this exercise")}</button>
+  </div>`:""}
+  <button class="wk-textlink wk-cancel" onclick="activeWorkout=null;clearInterval(restInt);render()">${L("إلغاء التمرين","Cancel workout")}</button>`;
 }
 
 /* ---------- charts: blue gradient ---------- */
