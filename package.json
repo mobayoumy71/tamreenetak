@@ -1,0 +1,25 @@
+{
+  "name": "tamreenetak",
+  "version": "1.0.0",
+  "description": "تمرينتك (Tamreenetak) — Fitness, gym workouts, weight and calorie companion (Capacitor Android app)",
+  "private": true,
+  "scripts": {
+    "sync": "npx cap sync android",
+    "open": "npx cap open android",
+    "capacitor:sync:after": "node scripts/generate-icons.mjs",
+    "icons": "node scripts/generate-icons.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/camera": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/filesystem": "^7.1.9",
+    "@capacitor/local-notifications": "^7.0.7",
+    "@capacitor/share": "^7.0.4",
+    "onnxruntime-web": "^1.20.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0",
+    "sharp": "^0.35.6"
+  }
+}
