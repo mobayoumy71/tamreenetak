@@ -2,6 +2,7 @@
   "appId": "com.mobayoumy.tamreenetak",
   "appName": "تمرينتك",
   "webDir": "www",
+  "backgroundColor": "#f4f6f8",
   "plugins": {
     "LocalNotifications": { "presentationOptions": ["badge", "sound", "alert"] }
   }
