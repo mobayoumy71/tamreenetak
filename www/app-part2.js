@@ -7,7 +7,7 @@ function closeModal(){$("modal").classList.add("hidden");$("modal").innerHTML=""
 function confirmBox(msg,fn){modal(`<h2>${esc(msg)}</h2><div class="row"><button class="btn danger" id="cfYes">${t("del")}</button><button class="btn ghost" onclick="closeModal()">${t("cancel")}</button></div>`);$("cfYes").onclick=()=>{closeModal();fn()}}
 
 function render(){
-  applyLang();document.body.classList.toggle("large",!!DB.settings.largeFont);
+  applyLang();document.body.classList.toggle("large",!!DB.settings.largeFont);document.body.classList.toggle("light",DB.settings.theme==="light");
   const app=$("app");app.classList.remove("hidden");
   if(!session)return renderAuth();
   loadDB();
@@ -18,7 +18,7 @@ function render(){
   if(view==="home"){tb.classList.remove("hidden");$("view").classList.remove("noheader");
     tb.innerHTML=`<div class="logo">${LOGO_IMG}</div><div><h1>${t("app")}</h1><p>${esc(t("welcomeName").replace("{n}",session.name||""))}</p></div>`}
   else{tb.classList.add("hidden");$("view").classList.add("noheader")}
-  ({home:renderHome,food:renderFood,workout:renderWorkout,trends:renderTrends,more:renderMore,assistant:renderAssistant}[view]||renderHome)();
+  ({home:renderHome,food:renderFood,workout:renderWorkout,trends:renderTrends,more:renderMore,assistant:renderAssistant,tdee:renderTdee}[view]||renderHome)();
 }
 function go(v){view=v;render();$("view").scrollTop=0}
 
@@ -747,7 +747,7 @@ function renderMore(){
   <div class="card"><h3>🎯 ${t("profile")}</h3>
     <p class="muted small">${t(p.goal)} · ${p.weight}kg · ${p.height}cm · ${p.age} · ${t("goalWeight")}: ${p.goalWeight}kg<br>
     ${t("yourPlan")}: <b>${c.target} ${t("kcal")}</b> · P${c.protein} C${c.carbs} F${c.fat}</p>
-    <button class="btn ghost small" onclick="editProfile()">${t("edit")}</button></div>
+    <button class="btn ghost small" onclick="editProfile()">${t("edit")}</button> <button class="btn small" onclick="openTdee()">🧮 ${lang==="ar"?"قياس سعرات جسمي":"Body calories"}</button></div>
   <div class="card"><h3>🔔 ${t("notifications")}</h3><p class="muted small">${t("notifNote")}</p>
     ${[["workout",t("workoutReminder")],["meal",t("mealReminder")],["water",t("waterReminder")]].map(([k,l])=>`
     <div class="switch"><span>${l}</span><input type="checkbox" ${n[k]?"checked":""} onchange="DB.settings.notif.${k}=this.checked;saveDB();scheduleNotifications()"></div>
@@ -764,6 +764,7 @@ function renderMore(){
     <select onchange="DB.settings.units=this.value;saveDB();render()">
       <option value="metric" ${s.units==="metric"?"selected":""}>${t("metric")}</option>
       <option value="imperial" ${s.units==="imperial"?"selected":""}>${t("imperial")}</option></select>
+    <div class="switch"><span>🌗 ${lang==="ar"?"الوضع الفاتح (أبيض/أزرق)":"Light mode (white/blue)"}</span><input type="checkbox" ${s.theme==="light"?"checked":""} onchange="DB.settings.theme=this.checked?'light':'dark';saveDB();render()"></div>
     <div class="switch"><span>🔤 ${t("largeFont")}</span><input type="checkbox" ${s.largeFont?"checked":""} onchange="DB.settings.largeFont=this.checked;saveDB();render()"></div>
     <div class="switch"><span>🌙 ${t("ramadan")}</span><input type="checkbox" ${s.ramadan?"checked":""} onchange="DB.settings.ramadan=this.checked;saveDB();scheduleNotifications();render()"></div>
     <div class="switch"><span>🥗 ${lang==="ar"?"نباتي":"Vegetarian"}</span><input type="checkbox" ${(s.prefs||{}).vegetarian?"checked":""} onchange="DB.settings.prefs=DB.settings.prefs||{};DB.settings.prefs.vegetarian=this.checked;saveDB()"></div>
@@ -940,9 +941,9 @@ function buildPdf(jpegs){
     if(done)return;done=true;$("splash").classList.add("hidden");
     if(firstRun){
       $("app").classList.remove("hidden");$("bottomnav").classList.add("hidden");$("topbar").classList.add("hidden");$("view").classList.add("noheader");
-      $("view").innerHTML=`<div class="card" style="text-align:center"><div style="width:100px;height:100px;margin:auto">${HUDHUD_SVG}</div>
+      $("view").innerHTML=`<div class="card glass" style="text-align:center"><div style="width:100px;height:100px;margin:auto">${HUDHUD_SVG}</div>
       <h2>${t("chooseLang")}</h2>
-      ${Object.entries(LANGS).map(([k,v])=>`<button class="btn ${k===lang?"":"secondary"}" style="margin:6px 0" onclick="lang='${k}';localStorage.setItem('tam-lang-chosen','1');applyLang();loadDB();scheduleNotifications();render()">${v.name}</button>`).join("")}</div>`;
+      ${Object.entries(LANGS).map(([k,v])=>`<button class="lang-card ${k===lang?"selected":""}" onclick="lang='${k}';localStorage.setItem('tam-lang-chosen','1');applyLang();loadDB();scheduleNotifications();render()">${v.name}</button>`).join("")}</div>`;
       return;
     }
     loadDB();scheduleNotifications();render();
