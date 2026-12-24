@@ -16,7 +16,7 @@ function render(){
   nav.innerHTML=[["home","🏠"],["food","🍽️"],["workout","🏋️"],["trends","📈"],["more","⚙️"]].map(([v,ic])=>`<button class="${view===v?"active":""}" onclick="go('${v}')"><span class="ic">${ic}</span>${t(v)}</button>`).join("");
   const tb=$("topbar");
   if(view==="home"){tb.classList.remove("hidden");$("view").classList.remove("noheader");
-    tb.innerHTML=`<div class="logo">🏋️</div><div><h1>${t("app")}</h1><p>${esc(t("welcomeName").replace("{n}",session.name||""))}</p></div>`}
+    tb.innerHTML=`<div class="logo">${LOGO_IMG}</div><div><h1>${t("app")}</h1><p>${esc(t("welcomeName").replace("{n}",session.name||""))}</p></div>`}
   else{tb.classList.add("hidden");$("view").classList.add("noheader")}
   ({home:renderHome,food:renderFood,workout:renderWorkout,trends:renderTrends,more:renderMore,assistant:renderAssistant}[view]||renderHome)();
 }
