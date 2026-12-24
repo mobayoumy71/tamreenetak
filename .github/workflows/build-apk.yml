@@ -46,6 +46,19 @@ jobs:
           if [ ! -d android ]; then npx cap add android; fi
           npx cap sync android
 
+      # android/ is gitignored and regenerated above, so the template
+      # manifest lacks the camera/photo permissions food-photo needs.
+      - name: Patch AndroidManifest (camera/photo permissions)
+        run: node scripts/patch-android-manifest.mjs
+
+      - name: Verify food model + runtime are inside the Android assets
+        run: |
+          ls -lh android/app/src/main/assets/public/model/food101.onnx \
+                 android/app/src/main/assets/public/vendor/ort.wasm.bundle.min.mjs \
+                 android/app/src/main/assets/public/vendor/ort-wasm-simd-threaded.mjs \
+                 android/app/src/main/assets/public/vendor/ort-wasm-simd-threaded.wasm
+          grep -E "CAMERA|READ_MEDIA_IMAGES" android/app/src/main/AndroidManifest.xml
+
       - name: Build debug APK
         working-directory: android
         run: ./gradlew assembleDebug --stacktrace
